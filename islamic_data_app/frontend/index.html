@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Islamic Data Explorer</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; background-color: #f4f4f9; padding: 20px; }
+        .container { display: flex; gap: 20px; max-width: 1200px; margin: auto; }
+        .panel { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); flex: 1; }
+        h2 { border-bottom: 2px solid #333; padding-bottom: 10px; }
+        .controls { margin-bottom: 20px; background: #eee; padding: 10px; border-radius: 5px; }
+        input { width: 60px; padding: 5px; margin-right: 10px; }
+        button { padding: 5px 15px; cursor: pointer; background: #0056b3; color: white; border: none; border-radius: 3px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: center; }
+        .arabic { font-size: 24px; text-align: right; direction: rtl; margin-top: 15px; }
+    </style>
+</head>
+<body>
+
+<h1>Islamic Data Explorer</h1>
+
+<div class="container">
+    <div class="panel">
+        <h2>Quranic Morphology</h2>
+        <div class="controls">
+            Surah: <input type="number" id="surahInput" value="114">
+            Ayah: <input type="number" id="ayahInput" value="1">
+            <button onclick="fetchQuranData()">Load Ayah</button>
+        </div>
+        
+        <div style="height: 250px;">
+            <canvas id="posChart"></canvas>
+        </div>
+
+        <table id="wordTable">
+            <thead>
+                <tr>
+                    <th>Word Part</th>
+                    <th>Transliteration</th>
+                    <th>Tag (Type)</th>
+                    <th>Root</th>
+                </tr>
+            </thead>
+            <tbody>
+                </tbody>
+        </table>
+    </div>
+
+    <div class="panel">
+        <h2>Hadith Reference</h2>
+        <div class="controls">
+            Collection: <input type="text" id="collectionInput" value="bukhari" style="width:80px;">
+            Book: <input type="number" id="bookInput" value="1">
+            Hadith: <input type="number" id="hadithInput" value="1">
+            <button onclick="fetchHadithData()">Load Hadith</button>
+        </div>
+
+        <div id="hadithContent">
+            <p><strong>Grade:</strong> <span id="hGrade">-</span></p>
+            <p class="arabic" id="hArabic">Load a hadith to view text.</p>
+            <p id="hEnglish"></p>
+        </div>
+    </div>
+</div>
+
+<script>
+    let chartInstance = null;
+
+    async function fetchQuranData() {
+        const surah = document.getElementById('surahInput').value;
+        const ayah = document.getElementById('ayahInput').value;
+        
+        try {
+            const response = await fetch(`http://localhost:8000/api/quran/${surah}/${ayah}`);
+            const data = await response.json();
+            
+            // Update Table
+            const tbody = document.querySelector('#wordTable tbody');
+            tbody.innerHTML = '';
+            data.words.forEach(word => {
+                tbody.innerHTML += `<tr>
+                    <td>${word.word_id}</td>
+                    <td>${word.form}</td>
+                    <td>${word.tag}</td>
+                    <td>${word.root !== 'None' ? word.root : '-'}</td>
+                </tr>`;
+            });
+
+            // Update Chart
+            renderChart(data.stats);
+        } catch (error) {
+            alert("Error loading Quran data. Make sure backend is running.");
+        }
+    }
+
+    async function fetchHadithData() {
+        const collection = document.getElementById('collectionInput').value;
+        const book = document.getElementById('bookInput').value;
+        const hadith = document.getElementById('hadithInput').value;
+
+        try {
+            const response = await fetch(`http://localhost:8000/api/hadith/${collection}/${book}/${hadith}`);
+            const data = await response.json();
+            
+            document.getElementById('hGrade').innerText = data.grade;
+            document.getElementById('hArabic').innerText = data.arabicText;
+            document.getElementById('hEnglish').innerText = data.englishText;
+        } catch (error) {
+            alert("Error loading Hadith data.");
+        }
+    }
+
+    function renderChart(stats) {
+        const ctx = document.getElementById('posChart').getContext('2d');
+        if (chartInstance) chartInstance.destroy(); // Clear old chart
+        
+        chartInstance = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: Object.keys(stats),
+                datasets: [{
+                    label: 'Parts of Speech Count',
+                    data: Object.values(stats),
+                    backgroundColor: ['#4CAF50', '#2196F3', '#FF9800', '#9E9E9E']
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false }
+        });
+    }
+
+    // Load initial data on page start
+    fetchQuranData();
+    fetchHadithData();
+</script>
+
+</body>
+</html>
